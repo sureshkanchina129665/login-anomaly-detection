@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoginGuard – Cloud Login Anomaly Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f2036; --panel:#162c47; --line:#2a4466; --text:#e8f1f8; --muted:#9db3c8;
+  --sea:#2bb3c0; --amber:#ffb84d; --coral:#ff5d6c; --ok:#4fd6a0;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){--bg:#eef5fa;--panel:#fff;--line:#c9d9e6;--text:#10233f;--muted:#51677d;--sea:#0f8a96;--amber:#c27a00;--coral:#d63a4b;--ok:#1a9b6c}
+}
+html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;line-height:1.6}
+h1,h2,h3{font-family:'Sora',system-ui,sans-serif;line-height:1.15;margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0;flex-wrap:wrap;gap:10px}
+.logo{font-family:'Sora',sans-serif;font-weight:800;font-size:1.2rem}
+.logo span{color:var(--sea)}
+nav a{color:var(--muted);text-decoration:none;margin-left:18px;font-weight:500}
+nav a:hover,nav a:focus-visible{color:var(--text)}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:center;padding:40px 0 60px}
+.hero h1{font-size:clamp(2.2rem,5vw,3.6rem);font-weight:800}
+.hero p{color:var(--muted);font-size:1.1rem;max-width:46ch;margin:18px 0 26px}
+.btn{display:inline-block;background:var(--sea);color:#06222a;border:0;border-radius:10px;padding:12px 22px;font-weight:700;font-size:1rem;cursor:pointer;text-decoration:none;font-family:inherit}
+.btn.alt{background:transparent;color:var(--text);border:1.5px solid var(--line);margin-left:8px}
+.radar{position:relative;aspect-ratio:1;max-width:420px;margin:auto;width:100%}
+.radar svg{width:100%;height:100%}
+.sweep{transform-origin:200px 200px;animation:spin 5s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.blip{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.sweep,.blip{animation:none}}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:70px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.stat b{display:block;font-family:'Sora',sans-serif;font-size:1.9rem}
+.stat small{color:var(--muted)}
+.stat.flag b{color:var(--amber)} .stat.block b{color:var(--coral)}
+
+section{padding:20px 0 70px}
+section>h2{font-size:clamp(1.6rem,3.5vw,2.3rem);margin-bottom:8px}
+section>p.lead{color:var(--muted);max-width:60ch;margin:0 0 28px}
+
+/* simulator */
+.sim{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+label:first-child{margin-top:0}
+select,input[type=range]{width:100%}
+select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+input[type=range]{accent-color:var(--sea)}
+.row{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem}
+.toggles{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.toggles label{margin:0;display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:500;cursor:pointer}
+.gauge{text-align:center}
+.gauge svg{width:100%;max-width:260px}
+#score{font-family:'Sora',sans-serif;font-size:3rem;font-weight:800}
+#verdict{display:inline-block;margin-top:6px;padding:6px 18px;border-radius:999px;font-weight:700}
+.v-allow{background:rgba(79,214,160,.18);color:var(--ok)}
+.v-mfa{background:rgba(255,184,77,.18);color:var(--amber)}
+.v-block{background:rgba(255,93,108,.18);color:var(--coral)}
+#reasons{list-style:none;padding:0;margin:18px 0 0;text-align:left}
+#reasons li{padding:8px 12px;border-left:3px solid var(--sea);background:var(--bg);margin-bottom:6px;border-radius:0 8px 8px 0;font-size:.95rem}
+#reasons li b{float:right;color:var(--amber)}
+
+/* feed */
+.feedhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px}
+.table{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:.93rem}
+th{color:var(--muted);font-weight:500}
+.pill{padding:3px 12px;border-radius:999px;font-weight:700;font-size:.82rem}
+tr.new{animation:flash .9s}
+@keyframes flash{from{background:rgba(43,179,192,.25)}}
+#spark{width:100%;height:70px;margin-top:14px}
+
+/* method */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;counter-reset:s}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;position:relative}
+.step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--sea);color:#06222a;font-weight:800;margin-bottom:10px}
+.step p{color:var(--muted);margin:6px 0 0;font-size:.95rem}
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.rules .card h3{font-size:1.05rem;margin-bottom:6px}
+.rules .card p{margin:0;color:var(--muted);font-size:.95rem}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);text-align:center;font-size:.92rem}
+
+@media (max-width:860px){
+  .hero,.sim{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+  .steps{grid-template-columns:1fr 1fr}
+  .rules{grid-template-columns:1fr}
+}
+@media (max-width:480px){.steps{grid-template-columns:1fr}.btn.alt{margin:10px 0 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <div class="logo">Login<span>Guard</span></div>
+    <div><a href="#demo">Try it</a><a href="#live">Live feed</a><a href="#how">How it works</a></div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <h1>Spot the stranger behind the password.</h1>
+      <p>A cloud-based system that scores every login in real time and flags impossible travel, unusual hours, new devices and brute-force attempts before an account is taken over.</p>
+      <a class="btn" href="#demo">Test a login</a><a class="btn alt" href="#how">See the method</a>
+    </div>
+    <div class="radar" aria-hidden="true">
+      <svg viewBox="0 0 400 400">
+        <defs>
+          <radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2bb3c0" stop-opacity=".35"/><stop offset="1" stop-color="#2bb3c0" stop-opacity="0"/></radialGradient>
+          <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2bb3c0" stop-opacity="0"/><stop offset="1" stop-color="#2bb3c0" stop-opacity=".55"/></linearGradient>
+        </defs>
+        <circle cx="200" cy="200" r="190" fill="url(#g)" stroke="#2a4466"/>
+        <circle cx="200" cy="200" r="130" fill="none" stroke="#2a4466"/>
+        <circle cx="200" cy="200" r="70" fill="none" stroke="#2a4466"/>
+        <path d="M200 10V390M10 200H390" stroke="#2a4466"/>
+        <g class="sweep"><path d="M200 200 L390 200 A190 190 0 0 0 330 66 Z" fill="url(#sw)" transform="rotate(-0 200 200)"/></g>
+        <circle cx="200" cy="200" r="7" fill="#4fd6a0"/>
+        <circle class="blip" cx="130" cy="120" r="6" fill="#4fd6a0"/>
+        <circle class="blip" cx="270" cy="250" r="6" fill="#4fd6a0" style="animation-delay:.8s"/>
+        <circle class="blip" cx="310" cy="100" r="8" fill="#ff5d6c" style="animation-delay:.4s"/>
+        <circle class="blip" cx="90" cy="290" r="8" fill="#ffb84d" style="animation-delay:1.2s"/>
+      </svg>
+    </div>
+  </header>
+
+  <div class="stats" id="stats">
+    <div class="stat"><b id="sTotal">0</b><small>Logins scanned</small></div>
+    <div class="stat"><b id="sOk">0</b><small>Allowed</small></div>
+    <div class="stat flag"><b id="sMfa">0</b><small>Sent to MFA</small></div>
+    <div class="stat block"><b id="sBlock">0</b><small>Blocked</small></div>
+  </div>
+
+  <section id="demo">
+    <h2>Try a login attempt</h2>
+    <p class="lead">The account owner normally logs in from Mumbai on a known laptop. Change the details of a new login and watch the risk score react.</p>
+    <div class="sim">
+      <div class="card">
+        <label for="city">Login location</label>
+        <select id="city"></select>
+        <label for="hrs">Hours since last login <span id="hrsV" style="color:var(--amber)">2</span></label>
+        <input type="range" id="hrs" min="0.5" max="24" step="0.5" value="2">
+        <label for="hour">Local time of login <span id="hourV" style="color:var(--amber)">10:00</span></label>
+        <input type="range" id="hour" min="0" max="23" value="10">
+        <label for="fails">Failed password attempts <span id="failsV" style="color:var(--amber)">0</span></label>
+        <input type="range" id="fails" min="0" max="8" value="0">
+        <div class="toggles">
+          <label><input type="checkbox" id="dev"> New device</label>
+          <label><input type="checkbox" id="vpn"> VPN / Tor exit node</label>
+        </div>
+      </div>
+      <div class="card gauge">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <path d="M20 105 A80 80 0 0 1 180 105" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/>
+          <path id="arc" d="M20 105 A80 80 0 0 1 180 105" fill="none" stroke="var(--ok)" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 251" style="transition:stroke-dasharray .5s,stroke .5s"/>
+        </svg>
+        <div id="score" aria-live="polite">0</div>
+        <div id="verdict" class="v-allow">Allow</div>
+        <ul id="reasons"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="live">
+    <h2>Live login stream</h2>
+    <p class="lead">Simulated logins arrive every couple of seconds. Each one is scored with the same rules as the tester above.</p>
+    <div class="card">
+      <div class="feedhead">
+        <b>Latest events</b>
+        <button class="btn alt" id="pause" style="margin:0;padding:8px 16px">Pause</button>
+      </div>
+      <div class="table">
+        <table>
+          <thead><tr><th>User</th><th>Location</th><th>Time</th><th>Signals</th><th>Score</th><th>Action</th></tr></thead>
+          <tbody id="feed"></tbody>
+        </table>
+      </div>
+      <svg id="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Recent risk scores"></svg>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How the system works</h2>
+    <p class="lead">Every login passes through the same four stages in the cloud, usually in a few milliseconds.</p>
+    <div class="steps">
+      <div class="step"><h3>Collect</h3><p>Cloud logs capture IP, device, location and time for each sign-in.</p></div>
+      <div class="step"><h3>Profile</h3><p>A baseline of each user’s normal places, hours and devices is built.</p></div>
+      <div class="step"><h3>Score</h3><p>Rules and an anomaly model add up risk points for every deviation.</p></div>
+      <div class="step"><h3>Respond</h3><p>Low risk passes, medium risk asks for MFA, high risk is blocked and alerted.</p></div>
+    </div>
+    <div class="rules">
+      <div class="card"><h3>Impossible travel</h3><p>Distance between two logins divided by the time between them. Speeds above 900 km/h are physically impossible for one person.</p></div>
+      <div class="card"><h3>Behaviour drift</h3><p>Logins at 2 a.m. or from a never-seen device are rare for this user, so they add risk.</p></div>
+      <div class="card"><h3>Brute force</h3><p>Repeated failed passwords followed by a success suggest a guessed or stolen credential.</p></div>
+    </div>
+  </section>
+</div>
+<footer>LoginGuard · Cybersecurity project on cloud-based login anomaly detection</footer>
+
+<script>
+const HOME={n:'Mumbai',lat:19.07,lon:72.88};
+const CITIES=[
+ {n:'Mumbai',lat:19.07,lon:72.88},{n:'Delhi',lat:28.61,lon:77.21},{n:'Bengaluru',lat:12.97,lon:77.59},
+ {n:'Dubai',lat:25.2,lon:55.27},{n:'London',lat:51.5,lon:-0.12},{n:'New York',lat:40.71,lon:-74.0},
+ {n:'Singapore',lat:1.35,lon:103.82},{n:'Moscow',lat:55.75,lon:37.62},{n:'Lagos',lat:6.52,lon:3.37},{n:'Sydney',lat:-33.87,lon:151.2}
+];
+const $=id=>document.getElementById(id);
+function dist(a,b){const R=6371,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lon-a.lon);
+  const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function score(c){
+  let s=0,why=[];
+  const km=dist(HOME,c.city),spd=km/c.hrs;
+  if(spd>900){s+=40;why.push(['Impossible travel: '+Math.round(spd)+' km/h from '+HOME.n,40]);}
+  else if(spd>300){s+=20;why.push(['Very fast travel: '+Math.round(spd)+' km/h',20]);}
+  if(c.hour<6){s+=15;why.push(['Unusual hour ('+String(c.hour).padStart(2,'0')+':00)',15]);}
+  if(c.dev){s+=15;why.push(['Device never seen before',15]);}
+  if(c.vpn){s+=15;why.push(['VPN or Tor exit node',15]);}
+  if(c.fails>0){const f=Math.min(25,c.fails*5);s+=f;why.push([c.fails+' failed password attempt'+(c.fails>1?'s':''),f]);}
+  s=Math.min(100,s);
+  const act=s<30?'allow':s<60?'mfa':'block';
+  return{s,why,act};
+}
+const LABEL={allow:'Allow',mfa:'MFA challenge',block:'Block'};
+const COL={allow:'var(--ok)',mfa:'var(--amber)',block:'var(--coral)'};
+
+/* simulator */
+CITIES.forEach((c,i)=>{const o=document.createElement('option');o.value=i;o.textContent=c.n;$('city').appendChild(o)});
+function runSim(){
+  const c={city:CITIES[$('city').value],hrs:+$('hrs').value,hour:+$('hour').value,fails:+$('fails').value,dev:$('dev').checked,vpn:$('vpn').checked};
+  $('hrsV').textContent=c.hrs;$('hourV').textContent=String(c.hour).padStart(2,'0')+':00';$('failsV').textContent=c.fails;
+  const r=score(c);
+  $('score').textContent=r.s;
+  $('verdict').textContent=LABEL[r.act];$('verdict').className='v-'+r.act;
+  const arc=$('arc');arc.style.strokeDasharray=(r.s/100*251)+' 251';arc.style.stroke=COL[r.act];
+  $('reasons').innerHTML=r.why.length?r.why.map(w=>'<li>'+w[0]+'<b>+'+w[1]+'</b></li>').join(''):'<li>Matches this user’s normal pattern. No risk signals found.</li>';
+}
+['city','hrs','hour','fails','dev','vpn'].forEach(id=>$(id).addEventListener('input',runSim));
+runSim();
+
+/* live feed */
+const USERS=['asha.k','rohit.m','neha.p','sam.d','li.wei','joy.t','vikram.s','ana.r'];
+const hist=[];const cnt={t:0,allow:0,mfa:0,block:0};let paused=false;
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function genEvent(){
+  const bad=Math.random()<0.35;
+  const c={city:bad?pick(CITIES):CITIES[Math.random()<.7?0:1+Math.floor(Math.random()*2)],
+    hrs:bad?+(0.5+Math.random()*4).toFixed(1):+(6+Math.random()*18).toFixed(1),
+    hour:bad&&Math.random()<.5?Math.floor(Math.random()*6):8+Math.floor(Math.random()*12),
+    fails:bad&&Math.random()<.5?1+Math.floor(Math.random()*6):0,
+    dev:bad?Math.random()<.6:Math.random()<.08,vpn:bad?Math.random()<.5:Math.random()<.05};
+  return{c,r:score(c),u:pick(USERS),t:new Date()};
+}
+function addEvent(){
+  if(paused)return;
+  const e=genEvent();
+  cnt.t++;cnt[e.r.act]++;
+  $('sTotal').textContent=cnt.t;$('sOk').textContent=cnt.allow;$('sMfa').textContent=cnt.mfa;$('sBlock').textContent=cnt.block;
+  const sig=e.r.why.length?e.r.why.map(w=>w[0].split(':')[0].replace(/ \(.*/,'')).slice(0,2).join(', '):'Normal';
+  const tr=document.createElement('tr');tr.className='new';
+  tr.innerHTML='<td>'+e.u+'</td><td>'+e.c.city.n+'</td><td>'+e.t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})+'</td><td>'+sig+'</td><td><b>'+e.r.s+'</b></td><td><span class="pill v-'+e.r.act+'">'+LABEL[e.r.act]+'</span></td>';
+  const fb=$('feed');fb.prepend(tr);while(fb.children.length>8)fb.lastChild.remove();
+  hist.push(e.r.s);if(hist.length>30)hist.shift();
+  drawSpark();
+}
+function drawSpark(){
+  const pts=hist.map((v,i)=>[i*(300/29),68-v*0.64]);
+  const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  $('spark').innerHTML='<line x1="0" x2="300" y1="'+(68-60*.64)+'" y2="'+(68-60*.64)+'" stroke="#ff5d6c" stroke-dasharray="4 4" opacity=".5"/><line x1="0" x2="300" y1="'+(68-30*.64)+'" y2="'+(68-30*.64)+'" stroke="#ffb84d" stroke-dasharray="4 4" opacity=".5"/><path d="'+line+'" fill="none" stroke="#2bb3c0" stroke-width="2.5" stroke-linejoin="round"/>';
+}
+for(let i=0;i<6;i++)addEvent();
+setInterval(addEvent,2200);
+$('pause').addEventListener('click',function(){paused=!paused;this.textContent=paused?'Resume':'Pause'});
+</script>
+</body>
+</html>
